@@ -1,12 +1,10 @@
 # Changelog
 
-## [0.1.0] - 2026-03-30
+## 0.1.0 (2026-04-04)
 
-### Added
-- Initial MCP server template
-- Pluggable connectors: REST, RSS, Scraper, MQTT, GraphQL
-- Pluggable auth modules: Bearer, API Key, OAuth 2.0, No Auth
-- Sample tools with @mcp.tool() decorator pattern
-- E2E test runner
-- Connection validation script
-- Claude Code integration (.mcp.json, CLAUDE.md)
+- Initial release
+- 7 MCP tools: issue_invoice, trigger_invoice, void_invoice, issue_allowance, trigger_allowance, void_allowance, query_invoice
+- AES-256-CBC encryption for ezPay API protocol
+- Support for test and production environments
+- B2B and B2C invoice support
+- CheckCode verification for response validation

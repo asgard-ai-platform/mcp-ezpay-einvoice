@@ -1,115 +1,200 @@
-# MCP Server 範本
+# mcp-ezpay-einvoice
 
-建構 [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) 伺服器的可重用範本，將 AI 可呼叫的工具暴露給 AI 客戶端。[Asgard AI Platform](https://github.com/asgard-ai-platform) 開源生態系的一部分。
+**ezPay 電子發票 MCP 伺服器**
+
+[MCP](https://modelcontextprotocol.io/) | Python 3.10+ | MIT License
 
 [English](README.md)
 
-## 功能特色
+---
 
-- **stdio JSON-RPC 2.0** — 標準 MCP 傳輸協定
-- **`@mcp.tool()` 裝飾器** — Pydantic 型別化工具註冊
-- **可插拔連接器** — REST、RSS、Scraper、MQTT、GraphQL
-- **可插拔認證** — Bearer Token、API Key、OAuth 2.0、無認證
-- **E2E 測試** — 即時 API 測試執行器
-- **Claude Code 整合** — `.mcp.json` 自動發現 + `CLAUDE.md`
+## 概述
 
-## 如何使用此範本
+透過 [ezPay](https://www.ezpay.com.tw/) 平台，提供完整台灣電子發票生命週期的 MCP (Model Context Protocol) 伺服器。內建 7 個 AI 可呼叫工具，涵蓋發票開立（B2B/B2C）、觸發開立、作廢、折讓（退款）、以及查詢功能，可透過標準 MCP 協定供 Claude 等 AI 助理使用。
 
-1. 在 GitHub 上點擊 **「Use this template」**（或 Fork 此 Repo）
-2. 重新命名為 `mcp-{你的服務}` （例如 `mcp-ecpay`）
-3. **選擇連接器** — 保留 `connectors/` 中需要的，刪除其餘
-4. **選擇認證** — 保留 `auth/` 中需要的，刪除其餘
-5. **設定** — 更新 `config/settings.py` 的 API 端點
-6. **建構工具** — 用你的實際工具替換 `tools/sample_tools.py`
-7. **更新元資料** — `pyproject.toml`、`.mcp.json`、`.env.example`、README
+[Asgard AI Platform](https://github.com/asgard-ai-platform) 開源生態系的一部分。
 
-## 快速開始
+## 功能
+
+- **issue_invoice** -- 開立 B2B（營業人）或 B2C（個人）電子發票，支援多品項、稅別、載具及捐贈碼
+- **trigger_invoice** -- 觸發延遲開立或預約開立的發票
+- **void_invoice** -- 於允許期間內作廢已開立的發票
+- **issue_allowance** -- 針對既有發票開立折讓（部分退款）
+- **trigger_allowance** -- 確認或取消待處理的折讓
+- **void_allowance** -- 作廢已確認的折讓
+- **query_invoice** -- 依發票號碼或訂單編號查詢發票明細
+- **AES-256-CBC 加密** -- 實作 ezPay 加密表單 POST 協定（URL 編碼、PKCS7 填充、AES 加密、十六進位編碼）
+- **CheckCode 驗證** -- SHA-256 回應驗證機制
+- **雙環境支援** -- 支援測試環境（`cinv.ezpay.com.tw`）及正式環境（`inv.ezpay.com.tw`）
+
+## 先決條件
+
+- Python 3.10 以上
+- [uv](https://github.com/astral-sh/uv)（建議）或 pip
+- ezPay 商店帳號與 API 憑證（MerchantID、HashKey、HashIV）
+  - 測試環境：至 https://cinv.ezpay.com.tw/ 註冊
+  - 正式環境：至 https://inv.ezpay.com.tw/ 註冊
+
+## 安裝
 
 ```bash
-# 環境設定
+# 複製專案
+git clone https://github.com/asgard-ai-platform/mcp-ezpay-einvoice.git
+cd mcp-ezpay-einvoice
+
+# 建立虛擬環境並安裝相依套件
 uv venv && source .venv/bin/activate
 uv pip install -e .
 
-# 設定認證
+# 設定憑證
 cp .env.example .env
-# 編輯 .env 填入你的 API 認證資訊
+# 編輯 .env 填入你的 ezPay 商店憑證
 
 # 測試連線
 python scripts/auth/test_connection.py
+```
 
-# 啟動伺服器
+## 環境變數設定
+
+| 環境變數 | 必填 | 說明 |
+|---------|------|------|
+| `EZPAY_MERCHANT_ID` | 是 | ezPay 商店代號 |
+| `EZPAY_HASH_KEY` | 是 | AES-256 加密金鑰（32 字元） |
+| `EZPAY_HASH_IV` | 是 | AES-CBC 初始向量（16 字元） |
+| `EZPAY_IS_PRODUCTION` | 否 | 設為 `true` 使用正式環境，預設為 `false`（測試環境） |
+
+## 使用方式
+
+### Claude Desktop / Claude Code 整合
+
+本伺服器透過專案內的 `.mcp.json` 設定檔與 Claude 整合：
+
+```json
+{
+  "mcpServers": {
+    "ezpay-einvoice": {
+      "command": "python",
+      "args": ["mcp_server.py"],
+      "cwd": "/path/to/mcp-ezpay-einvoice",
+      "env": {
+        "PYTHONPATH": "/path/to/mcp-ezpay-einvoice",
+        "EZPAY_MERCHANT_ID": "your_merchant_id",
+        "EZPAY_HASH_KEY": "your_hash_key",
+        "EZPAY_HASH_IV": "your_hash_iv",
+        "EZPAY_IS_PRODUCTION": "false"
+      }
+    }
+  }
+}
+```
+
+Claude Desktop 使用者請將此設定加入 `claude_desktop_config.json`。Claude Code 會自動偵測專案根目錄的 `.mcp.json`。
+
+### 命令列測試
+
+```bash
+# 驗證憑證與連線
+python scripts/auth/test_connection.py
+
+# 執行全部 7 個工具的端對端測試
+python tests/test_all_tools.py
+
+# 啟動 MCP 伺服器
 python mcp_server.py
 ```
 
-## 專案結構
+## 實際應用情境
 
-```
-mcp-{service}/
-├── app.py                  # MCPServer 單例
-├── mcp_server.py           # 入口（stdio 傳輸）
-├── config/settings.py      # API 端點、URL 建構、認證委派
-├── connectors/             # 資料來源連接器（選一個）
-│   ├── rest_client.py      #   HTTP REST（含重試＋分頁）
-│   ├── rss_client.py       #   RSS/Atom 訂閱解析
-│   ├── scraper_client.py   #   網頁爬取（BeautifulSoup）
-│   ├── mqtt_client.py      #   MQTT（IoT / 工業）
-│   └── graphql_client.py   #   GraphQL（Relay 分頁）
-├── auth/                   # 認證模組（選一個）
-│   ├── bearer.py           #   Bearer Token
-│   ├── api_key.py          #   API Key（Header 或 Query Param）
-│   ├── oauth2.py           #   OAuth 2.0 客戶端憑證
-│   └── none.py             #   無認證（公開 API）
-├── tools/                  # 你的 MCP 工具
-│   └── sample_tools.py     #   範例工具（請替換）
-├── tests/test_all_tools.py # E2E 測試執行器
-└── scripts/auth/test_connection.py
-```
+### 電商：結帳後自動開立 B2C 發票
 
-## 連接器
+消費者完成付款後，AI 助理可自動開立 B2C 發票，支援手機條碼載具、自然人憑證載具或 ezPay 載具，亦可透過愛心碼捐贈發票。
 
-| 連接器 | 用途 | 額外依賴 |
-|--------|------|----------|
-| `rest_client.py` | REST API（大多數服務） | 無（使用 `requests`） |
-| `rss_client.py` | RSS/Atom 訂閱（新聞、部落格） | `feedparser` |
-| `scraper_client.py` | 網頁爬取（論壇、公開頁面） | `beautifulsoup4` |
-| `mqtt_client.py` | IoT / 工業（MQTT Broker） | `paho-mqtt` |
-| `graphql_client.py` | GraphQL API（Meta 等） | 無（使用 `requests`） |
+### B2B 開票：含買方統一編號的發票
 
-## 認證模組
+針對企業客戶，開立含買方統編、公司名稱及地址的 B2B 發票。B2B 發票必須列印紙本。
 
-| 模組 | 模式 | 環境變數 |
+### 訂閱制：預約開立發票
+
+使用延遲開立（`status='0'`）或預約開立（`status='3'`）模式預先建立發票，於扣款時再觸發開立。適用於定期訂閱服務。
+
+### 退款處理：開立折讓進行部分退款
+
+當消費者退貨或要求部分退款時，針對原始發票開立折讓。支援待確認模式，適用於需審核的工作流程。
+
+### 發票管理：查詢與作廢
+
+依發票號碼或訂單編號查詢發票明細，需要時可作廢發票或折讓並記錄原因。
+
+## 工具一覽
+
+| 工具 | 說明 | 主要參數 |
 |------|------|----------|
-| `bearer.py` | `Authorization: Bearer <token>` | `SERVICE_API_TOKEN` |
-| `api_key.py` | Header 或 Query Param | `SERVICE_API_KEY` |
-| `oauth2.py` | 客戶端憑證 + 自動刷新 | `SERVICE_CLIENT_ID`、`SERVICE_CLIENT_SECRET` |
-| `none.py` | 無認證 | （無） |
+| `issue_invoice` | 開立 B2B/B2C 電子發票 | `category`, `buyer_name`, `tax_type`, `amt`, `total_amt`, `item_name`, `item_count`, `item_price`, `print_flag` |
+| `trigger_invoice` | 觸發延遲/預約發票 | `invoice_trans_no`, `merchant_order_no`, `total_amt` |
+| `void_invoice` | 作廢已開立發票 | `invoice_number`, `invalid_reason` |
+| `issue_allowance` | 開立折讓 | `invoice_no`, `item_name`, `item_count`, `item_price`, `total_amt` |
+| `trigger_allowance` | 確認或取消待處理折讓 | `allowance_no`, `allowance_status`（`C`=確認, `D`=取消） |
+| `void_allowance` | 作廢已確認折讓 | `allowance_no`, `invalid_reason` |
+| `query_invoice` | 查詢發票明細 | `search_type`（`0`=依發票號碼, `1`=依訂單編號） |
 
-## 新增工具
+## 錯誤代碼參考
 
-```python
-from app import mcp
-from pydantic import Field
-from connectors.rest_client import api_get
+常見 ezPay API 回應狀態碼：
 
-@mcp.tool()
-def get_order(
-    order_id: str = Field(description="要查詢的訂單 ID"),
-) -> dict:
-    """取得特定訂單的詳細資訊。"""
-    return api_get("order_detail", path_params={"order_id": order_id})
+| 狀態碼 | 說明 |
+|--------|------|
+| `SUCCESS` | 操作成功 |
+| `LIB10001` | 商店代號不存在 |
+| `LIB10002` | 加密驗證失敗 |
+| `LIB10003` | 時間戳記已過期 |
+| `INV10001` | 商店自訂編號重複 |
+| `INV10003` | 發票號碼不存在 |
+| `INV20001` | 發票已作廢 |
+| `INV20002` | 發票作廢期限已過 |
+| `ALW10001` | 折讓金額超過發票金額 |
+| `ALW10002` | 折讓號碼不存在 |
+
+完整錯誤代碼請參閱 [ezPay API 文件](https://inv.ezpay.com.tw/)。
+
+## 架構
+
+```
+stdio (JSON-RPC 2.0)
+  -> mcp_server.py           入口，透過 side-effect import 觸發工具註冊
+    -> app.py                FastMCP("mcp-ezpay-einvoice") 單例
+      -> tools/invoice_tools.py    7 個 @mcp.tool() 裝飾器函式
+        -> connectors/ezpay_client.py   加密表單 POST 連接器
+          -> auth/ezpay_crypto.py       AES-256-CBC 加密 + CheckCode 驗證
+            -> config/settings.py       端點、URL 建構、環境變數設定
 ```
 
-## 測試
-
-```bash
-python scripts/auth/test_connection.py   # 驗證認證資訊
-python tests/test_all_tools.py           # 執行所有工具 E2E 測試
 ```
+mcp-ezpay-einvoice/
+|-- app.py                          # FastMCP 伺服器單例
+|-- mcp_server.py                   # 入口（stdio 傳輸）
+|-- config/settings.py              # API 端點、URL 建構、憑證
+|-- connectors/ezpay_client.py      # 加密表單 POST 連接器
+|-- auth/ezpay_crypto.py            # AES-256-CBC 加密、CheckCode
+|-- tools/invoice_tools.py          # 7 個 MCP 工具（發票 + 折讓生命週期）
+|-- tests/test_all_tools.py         # 端對端測試
+|-- scripts/auth/test_connection.py # 連線與憑證驗證
+|-- .mcp.json                       # Claude Code 自動偵測設定
+`-- .env.example                    # 環境變數範本
+```
+
+## 貢獻
+
+詳見 [CONTRIBUTING.md](CONTRIBUTING.md) 的設定說明與開發指南。
+
+1. Fork 此專案
+2. 建立功能分支：`git checkout -b feat/your-feature`
+3. 修改並執行測試
+4. 提交 Pull Request
 
 ## 授權
 
-MIT License — 詳見 [LICENSE](LICENSE)。
+MIT License -- 詳見 [LICENSE](LICENSE)。
 
 ## Asgard 生態系
 
-此範本驅動 63+ 個 MCP 伺服器，連接 AI 至電商、金融、政府開放資料、IoT、社群媒體等真實世界服務。查看完整 [Asgard AI Platform](https://github.com/asgard-ai-platform)。
+本伺服器為 Asgard AI Platform 的一部分，將 AI 助理連接至電商、金融、政府開放資料等真實世界服務。查看完整 [Asgard AI Platform](https://github.com/asgard-ai-platform)。

@@ -1,115 +1,200 @@
-# MCP Server Template
+# mcp-ezpay-einvoice
 
-A reusable template for building [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) servers that expose AI-callable tools. Part of the [Asgard AI Platform](https://github.com/asgard-ai-platform) open-source ecosystem.
+**MCP Server for Taiwan's ezPay E-Invoice API**
 
-[繁體中文](README.zh-TW.md)
+[MCP](https://modelcontextprotocol.io/) | Python 3.10+ | MIT License
+
+[Traditional Chinese (繁體中文)](README.zh-TW.md)
+
+---
+
+## Overview
+
+An MCP (Model Context Protocol) server that exposes 7 AI-callable tools for the full Taiwan e-invoice lifecycle through the [ezPay](https://www.ezpay.com.tw/) platform. Covers invoice issuance (B2B/B2C), triggering, voiding, allowances (credit notes/refunds), and querying -- all accessible to AI assistants like Claude via the standard MCP protocol.
+
+Part of the [Asgard AI Platform](https://github.com/asgard-ai-platform) open-source ecosystem.
 
 ## Features
 
-- **stdio JSON-RPC 2.0** — Standard MCP transport protocol
-- **`@mcp.tool()` decorator** — Pydantic-typed tool registration
-- **Pluggable connectors** — REST, RSS, Scraper, MQTT, GraphQL
-- **Pluggable auth** — Bearer token, API key, OAuth 2.0, No auth
-- **E2E testing** — Live API test runner
-- **Claude Code integration** — `.mcp.json` auto-discovery + `CLAUDE.md`
+- **issue_invoice** -- Issue B2B (business) or B2C (individual) e-invoices with full item detail, tax types, carriers, and donation codes
+- **trigger_invoice** -- Trigger deferred or scheduled invoices for immediate issuance
+- **void_invoice** -- Void issued invoices within the allowed reporting period
+- **issue_allowance** -- Issue allowances (credit notes / partial refunds) against existing invoices
+- **trigger_allowance** -- Confirm or cancel pending allowances
+- **void_allowance** -- Void confirmed allowances
+- **query_invoice** -- Query invoice details by invoice number or order number
+- **AES-256-CBC encryption** -- Implements the ezPay encrypted form POST protocol (URL-encode, PKCS7 pad, AES encrypt, hex encode)
+- **CheckCode verification** -- SHA-256 based response validation
+- **Dual environment** -- Supports both test (`cinv.ezpay.com.tw`) and production (`inv.ezpay.com.tw`) environments
 
-## How to Use This Template
+## Prerequisites
 
-1. Click **"Use this template"** on GitHub (or fork this repo)
-2. Rename to `mcp-{your-service}` (e.g., `mcp-ecpay`)
-3. **Choose your connector** — keep the one you need in `connectors/`, delete the rest
-4. **Choose your auth** — keep the one you need in `auth/`, delete the rest
-5. **Configure** — update `config/settings.py` with your API endpoints
-6. **Build tools** — replace `tools/sample_tools.py` with your real tools
-7. **Update metadata** — `pyproject.toml`, `.mcp.json`, `.env.example`, READMEs
+- Python 3.10 or higher
+- [uv](https://github.com/astral-sh/uv) (recommended) or pip
+- An ezPay merchant account with API credentials (MerchantID, HashKey, HashIV)
+  - Test environment: register at https://cinv.ezpay.com.tw/
+  - Production environment: register at https://inv.ezpay.com.tw/
 
-## Quick Start
+## Setup
 
 ```bash
-# Setup
+# Clone the repository
+git clone https://github.com/asgard-ai-platform/mcp-ezpay-einvoice.git
+cd mcp-ezpay-einvoice
+
+# Create virtual environment and install dependencies
 uv venv && source .venv/bin/activate
 uv pip install -e .
 
 # Configure credentials
 cp .env.example .env
-# Edit .env with your API credentials
+# Edit .env with your ezPay merchant credentials
 
 # Test connection
 python scripts/auth/test_connection.py
+```
 
-# Run server
+## Configuration
+
+| Environment Variable | Required | Description |
+|---------------------|----------|-------------|
+| `EZPAY_MERCHANT_ID` | Yes | Your ezPay merchant ID |
+| `EZPAY_HASH_KEY` | Yes | AES-256 encryption key (32 chars) |
+| `EZPAY_HASH_IV` | Yes | AES-CBC initialization vector (16 chars) |
+| `EZPAY_IS_PRODUCTION` | No | Set to `true` for production. Defaults to `false` (test environment) |
+
+## Usage
+
+### Claude Desktop / Claude Code Integration
+
+This server integrates with Claude through the `.mcp.json` configuration file included in the repository:
+
+```json
+{
+  "mcpServers": {
+    "ezpay-einvoice": {
+      "command": "python",
+      "args": ["mcp_server.py"],
+      "cwd": "/path/to/mcp-ezpay-einvoice",
+      "env": {
+        "PYTHONPATH": "/path/to/mcp-ezpay-einvoice",
+        "EZPAY_MERCHANT_ID": "your_merchant_id",
+        "EZPAY_HASH_KEY": "your_hash_key",
+        "EZPAY_HASH_IV": "your_hash_iv",
+        "EZPAY_IS_PRODUCTION": "false"
+      }
+    }
+  }
+}
+```
+
+For Claude Desktop, add this configuration to your `claude_desktop_config.json`. For Claude Code, the `.mcp.json` file in the project root is auto-discovered.
+
+### CLI Testing
+
+```bash
+# Validate credentials and connectivity
+python scripts/auth/test_connection.py
+
+# Run all 7 tool E2E tests
+python tests/test_all_tools.py
+
+# Start the MCP server
 python mcp_server.py
 ```
 
-## Project Structure
+## Real-World Usage Scenarios
+
+### E-Commerce: Auto-Issue B2C Invoices After Checkout
+
+After a customer completes payment, the AI assistant can automatically issue a B2C invoice with carrier information (phone barcode, citizen digital certificate, or ezPay carrier) or donate it to a charity via love code.
+
+### B2B Invoicing: Issue Invoices with Buyer's Tax ID
+
+For business customers, issue B2B invoices with the buyer's UBN (Unified Business Number), company name, and address. B2B invoices always include a printed copy.
+
+### Subscription Billing: Scheduled Invoice Issuance
+
+Use deferred (`status='0'`) or scheduled (`status='3'`) invoice mode to pre-create invoices, then trigger them at billing time. Useful for recurring subscription services.
+
+### Refund Processing: Issue Allowances for Partial Refunds
+
+When a customer returns an item or requests a partial refund, issue an allowance against the original invoice. Supports pending mode for approval workflows.
+
+### Invoice Management: Query and Void Invoices
+
+Query invoice details by invoice number or order number. Void invoices or allowances when needed, with reason tracking.
+
+## Tools Reference
+
+| Tool | Description | Key Parameters |
+|------|-------------|----------------|
+| `issue_invoice` | Issue B2B/B2C e-invoice | `category`, `buyer_name`, `tax_type`, `amt`, `total_amt`, `item_name`, `item_count`, `item_price`, `print_flag` |
+| `trigger_invoice` | Trigger deferred/scheduled invoice | `invoice_trans_no`, `merchant_order_no`, `total_amt` |
+| `void_invoice` | Void an issued invoice | `invoice_number`, `invalid_reason` |
+| `issue_allowance` | Issue allowance (credit note) | `invoice_no`, `item_name`, `item_count`, `item_price`, `total_amt` |
+| `trigger_allowance` | Confirm or cancel pending allowance | `allowance_no`, `allowance_status` (`C`=confirm, `D`=cancel) |
+| `void_allowance` | Void confirmed allowance | `allowance_no`, `invalid_reason` |
+| `query_invoice` | Query invoice details | `search_type` (`0`=by invoice number, `1`=by order number) |
+
+## Error Codes Reference
+
+Common ezPay API response status codes:
+
+| Status | Meaning |
+|--------|---------|
+| `SUCCESS` | Operation completed successfully |
+| `LIB10001` | Merchant ID does not exist |
+| `LIB10002` | Encryption verification failed |
+| `LIB10003` | Timestamp has expired |
+| `INV10001` | Duplicate merchant order number |
+| `INV10003` | Invoice number does not exist |
+| `INV20001` | Invoice has already been voided |
+| `INV20002` | Invoice void period has passed |
+| `ALW10001` | Allowance amount exceeds invoice amount |
+| `ALW10002` | Allowance number does not exist |
+
+For the complete error code list, refer to the [ezPay API documentation](https://inv.ezpay.com.tw/).
+
+## Architecture
 
 ```
-mcp-{service}/
-├── app.py                  # MCPServer singleton
-├── mcp_server.py           # Entry point (stdio transport)
-├── config/settings.py      # API endpoints, URL builder, auth delegation
-├── connectors/             # Data source connectors (pick one)
-│   ├── rest_client.py      #   HTTP REST with retry + pagination
-│   ├── rss_client.py       #   RSS/Atom feed parser
-│   ├── scraper_client.py   #   Web scraper with BeautifulSoup
-│   ├── mqtt_client.py      #   MQTT for IoT/industrial
-│   └── graphql_client.py   #   GraphQL with relay pagination
-├── auth/                   # Authentication modules (pick one)
-│   ├── bearer.py           #   Bearer token
-│   ├── api_key.py          #   API key (header or query param)
-│   ├── oauth2.py           #   OAuth 2.0 client credentials
-│   └── none.py             #   No auth (public APIs)
-├── tools/                  # Your MCP tools
-│   └── sample_tools.py     #   Example tools (replace these)
-├── tests/test_all_tools.py # E2E test runner
-└── scripts/auth/test_connection.py
+stdio (JSON-RPC 2.0)
+  -> mcp_server.py           Entry point, side-effect import triggers tool registration
+    -> app.py                FastMCP("mcp-ezpay-einvoice") singleton
+      -> tools/invoice_tools.py    7 @mcp.tool() decorated functions
+        -> connectors/ezpay_client.py   Encrypted form POST connector
+          -> auth/ezpay_crypto.py       AES-256-CBC encrypt + CheckCode verify
+            -> config/settings.py       Endpoints, URL builder, env var config
 ```
 
-## Connectors
-
-| Connector | Use Case | Extra Dependencies |
-|-----------|----------|-------------------|
-| `rest_client.py` | REST APIs (majority of services) | None (uses `requests`) |
-| `rss_client.py` | RSS/Atom feeds (news, blogs) | `feedparser` |
-| `scraper_client.py` | Web scraping (forums, public pages) | `beautifulsoup4` |
-| `mqtt_client.py` | IoT/Industrial (MQTT brokers) | `paho-mqtt` |
-| `graphql_client.py` | GraphQL APIs (Meta, etc.) | None (uses `requests`) |
-
-## Auth Modules
-
-| Module | Pattern | Env Variables |
-|--------|---------|---------------|
-| `bearer.py` | `Authorization: Bearer <token>` | `SERVICE_API_TOKEN` |
-| `api_key.py` | Header or query param | `SERVICE_API_KEY` |
-| `oauth2.py` | Client credentials + auto-refresh | `SERVICE_CLIENT_ID`, `SERVICE_CLIENT_SECRET` |
-| `none.py` | No authentication | (none) |
-
-## Adding a Tool
-
-```python
-from app import mcp
-from pydantic import Field
-from connectors.rest_client import api_get
-
-@mcp.tool()
-def get_order(
-    order_id: str = Field(description="The order ID to look up"),
-) -> dict:
-    """Get details of a specific order."""
-    return api_get("order_detail", path_params={"order_id": order_id})
+```
+mcp-ezpay-einvoice/
+|-- app.py                          # FastMCP server singleton
+|-- mcp_server.py                   # Entry point (stdio transport)
+|-- config/settings.py              # API endpoints, URL builder, credentials
+|-- connectors/ezpay_client.py      # Encrypted form POST connector
+|-- auth/ezpay_crypto.py            # AES-256-CBC encryption, CheckCode
+|-- tools/invoice_tools.py          # 7 MCP tools (invoice + allowance lifecycle)
+|-- tests/test_all_tools.py         # E2E test runner
+|-- scripts/auth/test_connection.py # Connection and credential validator
+|-- .mcp.json                       # Claude Code auto-discovery config
+`-- .env.example                    # Environment variable template
 ```
 
-## Testing
+## Contributing
 
-```bash
-python scripts/auth/test_connection.py   # Validate credentials
-python tests/test_all_tools.py           # Run all tool E2E tests
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions and guidelines.
+
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feat/your-feature`
+3. Make changes and run tests
+4. Submit a pull request
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License -- see [LICENSE](LICENSE) for details.
 
 ## Part of the Asgard Ecosystem
 
-This template powers 63+ MCP servers connecting AI to real-world services across e-commerce, finance, government data, IoT, social media, and more. See the full [Asgard AI Platform](https://github.com/asgard-ai-platform).
+This server is part of the Asgard AI Platform, connecting AI assistants to real-world services across e-commerce, finance, government data, and more. See the full [Asgard AI Platform](https://github.com/asgard-ai-platform).
