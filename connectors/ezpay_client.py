@@ -15,15 +15,6 @@ from config.settings import MERCHANT_ID, HASH_KEY, HASH_IV, get_url, get_version
 from auth.ezpay_crypto import encrypt_post_data
 
 
-class EzPayAPIError(Exception):
-    """Error returned by the ezPay API."""
-
-    def __init__(self, status: str, message: str):
-        self.status = status
-        self.message = message
-        super().__init__(f"ezPay API error [{status}]: {message}")
-
-
 def ezpay_post(endpoint_key: str, post_data: dict) -> dict:
     """Send encrypted POST request to ezPay API.
 
@@ -35,7 +26,6 @@ def ezpay_post(endpoint_key: str, post_data: dict) -> dict:
         Parsed response dict with keys: status, message, result.
 
     Raises:
-        EzPayAPIError: If the API returns a non-SUCCESS status.
         ValueError: If credentials are not configured.
     """
     if not all([MERCHANT_ID, HASH_KEY, HASH_IV]):
