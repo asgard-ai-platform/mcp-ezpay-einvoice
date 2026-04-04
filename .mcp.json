@@ -1,12 +1,15 @@
 {
   "mcpServers": {
-    "{service}": {
+    "ezpay-einvoice": {
       "command": "python",
       "args": ["mcp_server.py"],
       "cwd": "${PWD}",
       "env": {
         "PYTHONPATH": "${PWD}",
-        "SERVICE_API_TOKEN": "${SERVICE_API_TOKEN}"
+        "EZPAY_MERCHANT_ID": "${EZPAY_MERCHANT_ID}",
+        "EZPAY_HASH_KEY": "${EZPAY_HASH_KEY}",
+        "EZPAY_HASH_IV": "${EZPAY_HASH_IV}",
+        "EZPAY_IS_PRODUCTION": "${EZPAY_IS_PRODUCTION}"
       }
     }
   }
