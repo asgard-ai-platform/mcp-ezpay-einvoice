@@ -1,23 +1,37 @@
-[build-system]
-requires = ["setuptools>=68.0"]
-build-backend = "setuptools.backends._legacy:_Backend"
-
 [project]
 name = "mcp-ezpay-einvoice"
 version = "0.1.0"
-description = "MCP Server for ezPay E-Invoice — AI-callable tools for Taiwan e-invoice operations via Model Context Protocol"
+description = "MCP server wrapping the ezPay E-Invoice API into 7 AI Agent-callable tools for Taiwan e-invoice operations"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
 requires-python = ">=3.10"
 authors = [
-    {name = "Asgard AI Platform", email = "dev@asgard.ai"},
+    { name = "Asgard AI Platform" },
+]
+keywords = ["mcp", "ezpay", "einvoice", "e-invoice", "taiwan", "ai-agent", "claude"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries",
+]
+dependencies = [
+    "requests",
+    "mcp",
+    "pycryptodome",
 ]
 
-dependencies = [
-    "requests>=2.31.0",
-    "mcp>=1.0.0",
-    "pycryptodome>=3.20.0",
-]
+[project.urls]
+Homepage = "https://github.com/asgard-ai-platform/mcp-ezpay-einvoice"
+Repository = "https://github.com/asgard-ai-platform/mcp-ezpay-einvoice"
+Issues = "https://github.com/asgard-ai-platform/mcp-ezpay-einvoice/issues"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
 
 [project.scripts]
 mcp-ezpay-einvoice = "mcp_server:main"
