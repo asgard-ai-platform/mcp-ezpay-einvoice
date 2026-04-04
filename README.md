@@ -36,31 +36,43 @@ Part of the [Asgard AI Platform](https://github.com/asgard-ai-platform) open-sou
 ## Prerequisites
 
 - Python 3.10 or higher
-- [uv](https://github.com/astral-sh/uv) (recommended) or pip
 - An ezPay merchant account with API credentials (MerchantID, HashKey, HashIV)
   - Test environment: register at https://cinv.ezpay.com.tw/
   - Production environment: register at https://inv.ezpay.com.tw/
 
-## Setup
+## Installation
+
+### Option 1: Install from PyPI
 
 ```bash
-# Clone the repository
+pip install mcp-ezpay-einvoice
+```
+
+Or with [uv](https://github.com/astral-sh/uv):
+
+```bash
+uv pip install mcp-ezpay-einvoice
+```
+
+### Option 2: Run directly with uvx (no install needed)
+
+```bash
+EZPAY_MERCHANT_ID=your_id EZPAY_HASH_KEY=your_key EZPAY_HASH_IV=your_iv \
+  uvx mcp-ezpay-einvoice
+```
+
+### Option 3: Install from source
+
+```bash
 git clone https://github.com/asgard-ai-platform/mcp-ezpay-einvoice.git
 cd mcp-ezpay-einvoice
-
-# Create virtual environment and install dependencies
 uv venv && source .venv/bin/activate
 uv pip install -e .
-
-# Configure credentials
-cp .env.example .env
-# Edit .env with your ezPay merchant credentials
-
-# Test connection
-python scripts/auth/test_connection.py
 ```
 
 ## Configuration
+
+Set the following environment variables before running the server:
 
 | Environment Variable | Required | Description |
 |---------------------|----------|-------------|
@@ -69,21 +81,27 @@ python scripts/auth/test_connection.py
 | `EZPAY_HASH_IV` | Yes | AES-CBC initialization vector (16 chars) |
 | `EZPAY_IS_PRODUCTION` | No | Set to `true` for production. Defaults to `false` (test environment) |
 
+You can also copy the `.env.example` file to `.env` and fill in your values:
+
+```bash
+cp .env.example .env
+```
+
 ## Usage
 
-### Claude Desktop / Claude Code Integration
+### Claude Desktop
 
-This server integrates with Claude through the `.mcp.json` configuration file included in the repository:
+Add the following to your `claude_desktop_config.json`:
+
+**Using uvx (recommended -- no manual install needed):**
 
 ```json
 {
   "mcpServers": {
     "ezpay-einvoice": {
-      "command": "python",
-      "args": ["mcp_server.py"],
-      "cwd": "/path/to/mcp-ezpay-einvoice",
+      "command": "uvx",
+      "args": ["mcp-ezpay-einvoice"],
       "env": {
-        "PYTHONPATH": "/path/to/mcp-ezpay-einvoice",
         "EZPAY_MERCHANT_ID": "your_merchant_id",
         "EZPAY_HASH_KEY": "your_hash_key",
         "EZPAY_HASH_IV": "your_hash_iv",
@@ -94,9 +112,74 @@ This server integrates with Claude through the `.mcp.json` configuration file in
 }
 ```
 
-For Claude Desktop, add this configuration to your `claude_desktop_config.json`. For Claude Code, the `.mcp.json` file in the project root is auto-discovered.
+**Using pip install:**
 
-### CLI Testing
+```json
+{
+  "mcpServers": {
+    "ezpay-einvoice": {
+      "command": "mcp-ezpay-einvoice",
+      "env": {
+        "EZPAY_MERCHANT_ID": "your_merchant_id",
+        "EZPAY_HASH_KEY": "your_hash_key",
+        "EZPAY_HASH_IV": "your_hash_iv",
+        "EZPAY_IS_PRODUCTION": "false"
+      }
+    }
+  }
+}
+```
+
+### Claude Code
+
+If you cloned the repo, the `.mcp.json` in the project root is auto-discovered by Claude Code. Just set the environment variables:
+
+```bash
+export EZPAY_MERCHANT_ID=your_merchant_id
+export EZPAY_HASH_KEY=your_hash_key
+export EZPAY_HASH_IV=your_hash_iv
+```
+
+Or add the server via CLI:
+
+```bash
+claude mcp add ezpay-einvoice -- uvx mcp-ezpay-einvoice
+```
+
+### Cursor / Windsurf
+
+Add to your MCP settings (`.cursor/mcp.json` or equivalent):
+
+```json
+{
+  "mcpServers": {
+    "ezpay-einvoice": {
+      "command": "uvx",
+      "args": ["mcp-ezpay-einvoice"],
+      "env": {
+        "EZPAY_MERCHANT_ID": "your_merchant_id",
+        "EZPAY_HASH_KEY": "your_hash_key",
+        "EZPAY_HASH_IV": "your_hash_iv",
+        "EZPAY_IS_PRODUCTION": "false"
+      }
+    }
+  }
+}
+```
+
+### Running Directly
+
+```bash
+# With environment variables
+EZPAY_MERCHANT_ID=your_id EZPAY_HASH_KEY=your_key EZPAY_HASH_IV=your_iv \
+  python mcp_server.py
+
+# Or with uvx
+EZPAY_MERCHANT_ID=your_id EZPAY_HASH_KEY=your_key EZPAY_HASH_IV=your_iv \
+  uvx mcp-ezpay-einvoice
+```
+
+### Testing
 
 ```bash
 # Validate credentials and connectivity
@@ -104,9 +187,6 @@ python scripts/auth/test_connection.py
 
 # Run all 7 tool E2E tests
 python tests/test_all_tools.py
-
-# Start the MCP server
-python mcp_server.py
 ```
 
 ## Usage Examples

@@ -36,31 +36,43 @@
 ## 先決條件
 
 - Python 3.10 以上
-- [uv](https://github.com/astral-sh/uv)（建議）或 pip
 - ezPay 商店帳號與 API 憑證（MerchantID、HashKey、HashIV）
   - 測試環境：至 https://cinv.ezpay.com.tw/ 註冊
   - 正式環境：至 https://inv.ezpay.com.tw/ 註冊
 
 ## 安裝
 
+### 方法一：從 PyPI 安裝
+
 ```bash
-# 複製專案
+pip install mcp-ezpay-einvoice
+```
+
+或使用 [uv](https://github.com/astral-sh/uv)：
+
+```bash
+uv pip install mcp-ezpay-einvoice
+```
+
+### 方法二：使用 uvx 直接執行（免安裝）
+
+```bash
+EZPAY_MERCHANT_ID=your_id EZPAY_HASH_KEY=your_key EZPAY_HASH_IV=your_iv \
+  uvx mcp-ezpay-einvoice
+```
+
+### 方法三：從原始碼安裝
+
+```bash
 git clone https://github.com/asgard-ai-platform/mcp-ezpay-einvoice.git
 cd mcp-ezpay-einvoice
-
-# 建立虛擬環境並安裝相依套件
 uv venv && source .venv/bin/activate
 uv pip install -e .
-
-# 設定憑證
-cp .env.example .env
-# 編輯 .env 填入你的 ezPay 商店憑證
-
-# 測試連線
-python scripts/auth/test_connection.py
 ```
 
 ## 環境變數設定
+
+啟動伺服器前，請設定以下環境變數：
 
 | 環境變數 | 必填 | 說明 |
 |---------|------|------|
@@ -69,21 +81,27 @@ python scripts/auth/test_connection.py
 | `EZPAY_HASH_IV` | 是 | AES-CBC 初始向量（16 字元） |
 | `EZPAY_IS_PRODUCTION` | 否 | 設為 `true` 使用正式環境，預設為 `false`（測試環境） |
 
+也可以複製 `.env.example` 為 `.env` 並填入憑證：
+
+```bash
+cp .env.example .env
+```
+
 ## 使用方式
 
-### Claude Desktop / Claude Code 整合
+### Claude Desktop
 
-本伺服器透過專案內的 `.mcp.json` 設定檔與 Claude 整合：
+將以下設定加入 `claude_desktop_config.json`：
+
+**使用 uvx（推薦 -- 免手動安裝）：**
 
 ```json
 {
   "mcpServers": {
     "ezpay-einvoice": {
-      "command": "python",
-      "args": ["mcp_server.py"],
-      "cwd": "/path/to/mcp-ezpay-einvoice",
+      "command": "uvx",
+      "args": ["mcp-ezpay-einvoice"],
       "env": {
-        "PYTHONPATH": "/path/to/mcp-ezpay-einvoice",
         "EZPAY_MERCHANT_ID": "your_merchant_id",
         "EZPAY_HASH_KEY": "your_hash_key",
         "EZPAY_HASH_IV": "your_hash_iv",
@@ -94,9 +112,74 @@ python scripts/auth/test_connection.py
 }
 ```
 
-Claude Desktop 使用者請將此設定加入 `claude_desktop_config.json`。Claude Code 會自動偵測專案根目錄的 `.mcp.json`。
+**使用 pip 安裝後：**
 
-### 命令列測試
+```json
+{
+  "mcpServers": {
+    "ezpay-einvoice": {
+      "command": "mcp-ezpay-einvoice",
+      "env": {
+        "EZPAY_MERCHANT_ID": "your_merchant_id",
+        "EZPAY_HASH_KEY": "your_hash_key",
+        "EZPAY_HASH_IV": "your_hash_iv",
+        "EZPAY_IS_PRODUCTION": "false"
+      }
+    }
+  }
+}
+```
+
+### Claude Code
+
+若已 clone 專案，Claude Code 會自動偵測專案根目錄的 `.mcp.json`，只需設定環境變數：
+
+```bash
+export EZPAY_MERCHANT_ID=your_merchant_id
+export EZPAY_HASH_KEY=your_hash_key
+export EZPAY_HASH_IV=your_hash_iv
+```
+
+或透過 CLI 新增伺服器：
+
+```bash
+claude mcp add ezpay-einvoice -- uvx mcp-ezpay-einvoice
+```
+
+### Cursor / Windsurf
+
+將以下設定加入 MCP 設定檔（`.cursor/mcp.json` 或對應路徑）：
+
+```json
+{
+  "mcpServers": {
+    "ezpay-einvoice": {
+      "command": "uvx",
+      "args": ["mcp-ezpay-einvoice"],
+      "env": {
+        "EZPAY_MERCHANT_ID": "your_merchant_id",
+        "EZPAY_HASH_KEY": "your_hash_key",
+        "EZPAY_HASH_IV": "your_hash_iv",
+        "EZPAY_IS_PRODUCTION": "false"
+      }
+    }
+  }
+}
+```
+
+### 直接執行
+
+```bash
+# 使用環境變數
+EZPAY_MERCHANT_ID=your_id EZPAY_HASH_KEY=your_key EZPAY_HASH_IV=your_iv \
+  python mcp_server.py
+
+# 或使用 uvx
+EZPAY_MERCHANT_ID=your_id EZPAY_HASH_KEY=your_key EZPAY_HASH_IV=your_iv \
+  uvx mcp-ezpay-einvoice
+```
+
+### 測試
 
 ```bash
 # 驗證憑證與連線
@@ -104,9 +187,6 @@ python scripts/auth/test_connection.py
 
 # 執行全部 7 個工具的端對端測試
 python tests/test_all_tools.py
-
-# 啟動 MCP 伺服器
-python mcp_server.py
 ```
 
 ## 使用範例
