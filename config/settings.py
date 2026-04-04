@@ -1,78 +1,38 @@
+"""ezPay E-Invoice API configuration.
+
+Reads merchant credentials from environment variables and provides
+endpoint URL resolution for test/production environments.
+"""
+
 import os
 
-# =============================================================================
-# TODO: Update these values for your service
-# =============================================================================
+MERCHANT_ID = os.environ.get("EZPAY_MERCHANT_ID", "")
+HASH_KEY = os.environ.get("EZPAY_HASH_KEY", "")
+HASH_IV = os.environ.get("EZPAY_HASH_IV", "")
+IS_PRODUCTION = os.environ.get("EZPAY_IS_PRODUCTION", "false").lower() == "true"
 
-# API base URL
-BASE_URL = "https://api.example.com"
+_TEST_BASE = "https://cinv.ezpay.com.tw"
+_PROD_BASE = "https://inv.ezpay.com.tw"
 
-# API version prefix
-API_VERSION = "v1"
+BASE_URL = _PROD_BASE if IS_PRODUCTION else _TEST_BASE
 
-# Default pagination size
-DEFAULT_PER_PAGE = 50
-
-# =============================================================================
-# Auth — choose ONE auth module and import it here
-# =============================================================================
-# For Bearer token auth:
-# from auth.bearer import get_auth_headers
-#
-# For API key auth:
-# from auth.api_key import get_auth_headers
-#
-# For OAuth 2.0 auth:
-# from auth.oauth2 import get_auth_headers
-#
-# For no auth (public APIs):
-# from auth.none import get_auth_headers
-
-from auth.bearer import get_auth_headers  # TODO: change to your auth module
-
-# =============================================================================
-# Endpoint map — define your API endpoints here
-# =============================================================================
-# Supports path parameter substitution: {param} will be replaced by kwargs
-#
-# Example:
-#   ENDPOINTS = {
-#       "orders": "/v1/orders",
-#       "order_detail": "/v1/orders/{order_id}",
-#       "products": "/v1/products",
-#       "product_detail": "/v1/products/{product_id}",
-#   }
-
+# Endpoint paths and their API versions
 ENDPOINTS = {
-    "list_items": f"/{API_VERSION}/items",
-    "get_item": f"/{API_VERSION}/items/{{item_id}}",
+    "invoice_issue":          {"path": "/Api/invoice_issue",          "version": "1.5"},
+    "invoice_touch_issue":    {"path": "/Api/invoice_touch_issue",    "version": "1.0"},
+    "invoice_invalid":        {"path": "/Api/invoice_invalid",        "version": "1.0"},
+    "allowance_issue":        {"path": "/Api/allowance_issue",        "version": "1.3"},
+    "allowance_touch_issue":  {"path": "/Api/allowance_touch_issue",  "version": "1.0"},
+    "allowance_invalid":      {"path": "/Api/allowanceInvalid",       "version": "1.0"},
+    "invoice_search":         {"path": "/Api/invoice_search",         "version": "1.3"},
 }
 
 
-def get_headers() -> dict:
-    """Get request headers including auth."""
-    headers = {
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-    }
-    headers.update(get_auth_headers())
-    return headers
+def get_url(endpoint_key: str) -> str:
+    """Get full URL for an endpoint."""
+    return f"{BASE_URL}{ENDPOINTS[endpoint_key]['path']}"
 
 
-def get_url(endpoint_key: str, **kwargs) -> str:
-    """Build full URL for an endpoint with path parameter substitution.
-
-    Args:
-        endpoint_key: Key from ENDPOINTS dict.
-        **kwargs: Path parameters to substitute (e.g., item_id="123").
-
-    Returns:
-        Full URL string.
-
-    Raises:
-        KeyError: If endpoint_key not found in ENDPOINTS.
-    """
-    path = ENDPOINTS[endpoint_key]
-    if kwargs:
-        path = path.format(**kwargs)
-    return f"{BASE_URL}{path}"
+def get_version(endpoint_key: str) -> str:
+    """Get API version for an endpoint."""
+    return ENDPOINTS[endpoint_key]["version"]
