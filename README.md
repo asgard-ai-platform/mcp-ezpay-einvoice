@@ -109,27 +109,213 @@ python tests/test_all_tools.py
 python mcp_server.py
 ```
 
-## Real-World Usage Scenarios
+## Usage Examples
 
-### E-Commerce: Auto-Issue B2C Invoices After Checkout
+Once the MCP server is running, an AI assistant (e.g. Claude) can call these tools on your behalf. Here are real-world scenarios showing what you say and how the AI responds.
 
-After a customer completes payment, the AI assistant can automatically issue a B2C invoice with carrier information (phone barcode, citizen digital certificate, or ezPay carrier) or donate it to a charity via love code.
+---
 
-### B2B Invoicing: Issue Invoices with Buyer's Tax ID
+### "Help me issue an invoice for a customer who bought a test product"
 
-For business customers, issue B2B invoices with the buyer's UBN (Unified Business Number), company name, and address. B2B invoices always include a printed copy.
+> **You:** 幫我開一張發票，客人買了一個測試商品 105 元含稅，要印紙本發票
 
-### Subscription Billing: Scheduled Invoice Issuance
+**AI calls:**
 
-Use deferred (`status='0'`) or scheduled (`status='3'`) invoice mode to pre-create invoices, then trigger them at billing time. Useful for recurring subscription services.
+```
+issue_invoice(
+  merchant_order_no = "ORDER20260404001",
+  buyer_name        = "Test Buyer",
+  category          = "B2C",
+  tax_type          = "1",
+  tax_rate          = 5,
+  amt               = 100,
+  tax_amt           = 5,
+  total_amt         = 105,
+  item_name         = "Test Product",
+  item_count        = "1",
+  item_unit         = "pc",
+  item_price        = "105",
+  item_amt          = "105",
+  print_flag        = "Y",
+  status            = "1",
+)
+```
 
-### Refund Processing: Issue Allowances for Partial Refunds
+**Result:** `SUCCESS` -- Invoice `TE00000000` issued, amount NT$105, random code `9393`. The response includes BarCode, QRcodeL, and QRcodeR for printing.
 
-When a customer returns an item or requests a partial refund, issue an allowance against the original invoice. Supports pending mode for approval workflows.
+---
 
-### Invoice Management: Query and Void Invoices
+### "Issue a B2B invoice with the buyer's tax ID"
 
-Query invoice details by invoice number or order number. Void invoices or allowances when needed, with reason tracking.
+> **You:** 幫我開一張 B2B 發票給統編 54352706 的公司，品名是顧問服務費 10000 元加稅 500 元
+
+**AI calls:**
+
+```
+issue_invoice(
+  merchant_order_no = "B2B20260404001",
+  buyer_name        = "範例科技股份有限公司",
+  buyer_ubn         = "54352706",
+  category          = "B2B",
+  tax_type          = "1",
+  tax_rate          = 5,
+  amt               = 10000,
+  tax_amt           = 500,
+  total_amt         = 10500,
+  item_name         = "顧問服務費",
+  item_count        = "1",
+  item_unit         = "式",
+  item_price        = "10000",
+  item_amt          = "10000",
+  print_flag        = "Y",
+  status            = "1",
+)
+```
+
+**Result:** `SUCCESS` -- B2B invoice issued with buyer UBN `54352706`. The printed invoice includes BarCode and QR codes for tax reporting.
+
+---
+
+### "Issue a B2C invoice with phone barcode carrier"
+
+> **You:** 客人要存手機條碼載具 /ABC1234，不印紙本，品項是拿鐵咖啡 2 杯 65 元、巧克力蛋糕 1 個 85 元
+
+**AI calls:**
+
+```
+issue_invoice(
+  merchant_order_no = "POS20260404001",
+  buyer_name        = "顧客",
+  category          = "B2C",
+  carrier_type      = "0",
+  carrier_num       = "/ABC1234",
+  tax_type          = "1",
+  tax_rate          = 5,
+  amt               = 205,
+  tax_amt           = 10,
+  total_amt         = 215,
+  item_name         = "拿鐵咖啡|巧克力蛋糕",
+  item_count        = "2|1",
+  item_unit         = "杯|個",
+  item_price        = "65|85",
+  item_amt          = "130|85",
+  print_flag        = "N",
+  status            = "1",
+)
+```
+
+**Result:** `SUCCESS` -- Invoice stored to phone barcode carrier `/ABC1234`, no paper copy printed.
+
+---
+
+### "Query the invoice I just issued"
+
+> **You:** 幫我查一下訂單 ORDER20260404001 的發票資料
+
+**AI calls:**
+
+```
+query_invoice(
+  search_type       = "1",
+  merchant_order_no = "ORDER20260404001",
+  total_amt         = 105,
+)
+```
+
+**Result:** `SUCCESS` -- Returns full invoice details including invoice number `TE00000000`, buyer info, tax breakdown (Amt: 100, TaxAmt: 5, TotalAmt: 105), item details, invoice status (1=issued), upload status, BarCode, and QR codes.
+
+---
+
+### "I need to issue a refund for a returned item"
+
+> **You:** 客人退了一杯拿鐵 65 元，幫我對發票 TE00000000 開折讓
+
+**AI calls:**
+
+```
+issue_allowance(
+  invoice_no        = "TE00000000",
+  merchant_order_no = "ORDER20260404001",
+  item_name         = "拿鐵咖啡",
+  item_count        = "1",
+  item_unit         = "杯",
+  item_price        = "65",
+  item_amt          = "65",
+  item_tax_amt      = "3",
+  total_amt         = 68,
+  status            = "1",
+)
+```
+
+**Result:** `SUCCESS` -- Allowance issued against invoice `TE00000000` for NT$68 (65 + 3 tax). The remaining invoice amount is updated accordingly.
+
+---
+
+### "Void that invoice -- it was issued by mistake"
+
+> **You:** 發票 TE00000000 開錯了，幫我作廢，原因是誤開發票
+
+**AI calls:**
+
+```
+void_invoice(
+  invoice_number = "TE00000000",
+  invalid_reason = "誤開發票",
+)
+```
+
+**Result:** `SUCCESS` -- Invoice `TE00000000` voided. The platform will notify the buyer and upload the void record to the tax authority.
+
+> **Note:** Invoices can only be voided before the 14th of the next odd month (e.g., invoices issued in March-April can be voided before May 14th).
+
+---
+
+### "Create a scheduled invoice for next week"
+
+> **You:** 幫我建一張預約發票，預計 2026-04-10 開立，金額 1000 元含稅
+
+**AI calls:**
+
+```
+issue_invoice(
+  merchant_order_no  = "SCH20260404001",
+  buyer_name         = "預約客戶",
+  category           = "B2C",
+  tax_type           = "1",
+  tax_rate           = 5,
+  amt                = 952,
+  tax_amt            = 48,
+  total_amt          = 1000,
+  item_name          = "訂閱服務",
+  item_count         = "1",
+  item_unit          = "式",
+  item_price         = "1000",
+  item_amt           = "1000",
+  print_flag         = "Y",
+  status             = "3",
+  create_status_time = "2026-04-10",
+)
+```
+
+**Result:** `SUCCESS` -- Invoice data saved, scheduled to issue on 2026-04-10. If you need to issue it earlier, use `trigger_invoice` to trigger it immediately.
+
+---
+
+### "Trigger that scheduled invoice now"
+
+> **You:** 預約發票 SCH20260404001 要提前開立，幫我觸發
+
+**AI calls:**
+
+```
+trigger_invoice(
+  invoice_trans_no  = "26040423034604894",
+  merchant_order_no = "SCH20260404001",
+  total_amt         = 1000,
+)
+```
+
+**Result:** `SUCCESS` -- Scheduled invoice triggered and issued immediately. Invoice number and random code are returned.
 
 ## Tools Reference
 

@@ -109,27 +109,213 @@ python tests/test_all_tools.py
 python mcp_server.py
 ```
 
-## 實際應用情境
+## 使用範例
 
-### 電商：結帳後自動開立 B2C 發票
+啟動 MCP 伺服器後，AI 助理（如 Claude）即可代為呼叫這些工具。以下是實際對話情境與回應結果。
 
-消費者完成付款後，AI 助理可自動開立 B2C 發票，支援手機條碼載具、自然人憑證載具或 ezPay 載具，亦可透過愛心碼捐贈發票。
+---
 
-### B2B 開票：含買方統一編號的發票
+### 「幫我開一張發票，客人買了一個測試商品」
 
-針對企業客戶，開立含買方統編、公司名稱及地址的 B2B 發票。B2B 發票必須列印紙本。
+> **你：** 幫我開一張發票，客人買了一個測試商品 105 元含稅，要印紙本發票
 
-### 訂閱制：預約開立發票
+**AI 呼叫：**
 
-使用延遲開立（`status='0'`）或預約開立（`status='3'`）模式預先建立發票，於扣款時再觸發開立。適用於定期訂閱服務。
+```
+issue_invoice(
+  merchant_order_no = "ORDER20260404001",
+  buyer_name        = "Test Buyer",
+  category          = "B2C",
+  tax_type          = "1",
+  tax_rate          = 5,
+  amt               = 100,
+  tax_amt           = 5,
+  total_amt         = 105,
+  item_name         = "Test Product",
+  item_count        = "1",
+  item_unit         = "pc",
+  item_price        = "105",
+  item_amt          = "105",
+  print_flag        = "Y",
+  status            = "1",
+)
+```
 
-### 退款處理：開立折讓進行部分退款
+**結果：** `SUCCESS` -- 發票 `TE00000000` 開立成功，金額 NT$105，隨機碼 `9393`。回應包含 BarCode、QRcodeL 及 QRcodeR 供列印使用。
 
-當消費者退貨或要求部分退款時，針對原始發票開立折讓。支援待確認模式，適用於需審核的工作流程。
+---
 
-### 發票管理：查詢與作廢
+### 「幫我開一張 B2B 發票給這家公司」
 
-依發票號碼或訂單編號查詢發票明細，需要時可作廢發票或折讓並記錄原因。
+> **你：** 幫我開一張 B2B 發票給統編 54352706 的公司，品名是顧問服務費 10000 元加稅 500 元
+
+**AI 呼叫：**
+
+```
+issue_invoice(
+  merchant_order_no = "B2B20260404001",
+  buyer_name        = "範例科技股份有限公司",
+  buyer_ubn         = "54352706",
+  category          = "B2B",
+  tax_type          = "1",
+  tax_rate          = 5,
+  amt               = 10000,
+  tax_amt           = 500,
+  total_amt         = 10500,
+  item_name         = "顧問服務費",
+  item_count        = "1",
+  item_unit         = "式",
+  item_price        = "10000",
+  item_amt          = "10000",
+  print_flag        = "Y",
+  status            = "1",
+)
+```
+
+**結果：** `SUCCESS` -- B2B 發票開立成功，買方統編 `54352706`。紙本發票包含條碼及 QR Code 供報稅使用。
+
+---
+
+### 「客人要存手機條碼載具，不印紙本」
+
+> **你：** 客人要存手機條碼載具 /ABC1234，不印紙本，品項是拿鐵咖啡 2 杯 65 元、巧克力蛋糕 1 個 85 元
+
+**AI 呼叫：**
+
+```
+issue_invoice(
+  merchant_order_no = "POS20260404001",
+  buyer_name        = "顧客",
+  category          = "B2C",
+  carrier_type      = "0",
+  carrier_num       = "/ABC1234",
+  tax_type          = "1",
+  tax_rate          = 5,
+  amt               = 205,
+  tax_amt           = 10,
+  total_amt         = 215,
+  item_name         = "拿鐵咖啡|巧克力蛋糕",
+  item_count        = "2|1",
+  item_unit         = "杯|個",
+  item_price        = "65|85",
+  item_amt          = "130|85",
+  print_flag        = "N",
+  status            = "1",
+)
+```
+
+**結果：** `SUCCESS` -- 發票已存入手機條碼載具 `/ABC1234`，不列印紙本。
+
+---
+
+### 「幫我查一下剛剛那張發票的資料」
+
+> **你：** 幫我查一下訂單 ORDER20260404001 的發票資料
+
+**AI 呼叫：**
+
+```
+query_invoice(
+  search_type       = "1",
+  merchant_order_no = "ORDER20260404001",
+  total_amt         = 105,
+)
+```
+
+**結果：** `SUCCESS` -- 回傳完整發票資料，包含發票號碼 `TE00000000`、買受人資訊、稅額明細（Amt: 100、TaxAmt: 5、TotalAmt: 105）、商品明細、發票狀態（1=已開立）、上傳狀態、BarCode 及 QR Code。
+
+---
+
+### 「客人退了一杯拿鐵，幫我開折讓」
+
+> **你：** 客人退了一杯拿鐵 65 元，幫我對發票 TE00000000 開折讓
+
+**AI 呼叫：**
+
+```
+issue_allowance(
+  invoice_no        = "TE00000000",
+  merchant_order_no = "ORDER20260404001",
+  item_name         = "拿鐵咖啡",
+  item_count        = "1",
+  item_unit         = "杯",
+  item_price        = "65",
+  item_amt          = "65",
+  item_tax_amt      = "3",
+  total_amt         = 68,
+  status            = "1",
+)
+```
+
+**結果：** `SUCCESS` -- 對發票 `TE00000000` 開立折讓 NT$68（65 + 稅 3 元），發票剩餘金額同步更新。
+
+---
+
+### 「那張發票開錯了，幫我作廢」
+
+> **你：** 發票 TE00000000 開錯了，幫我作廢，原因是誤開發票
+
+**AI 呼叫：**
+
+```
+void_invoice(
+  invoice_number = "TE00000000",
+  invalid_reason = "誤開發票",
+)
+```
+
+**結果：** `SUCCESS` -- 發票 `TE00000000` 已作廢。平台會通知買受人並將作廢紀錄上傳至財政部電子發票平台。
+
+> **注意：** 發票只能在下一個奇數月的 14 日之前作廢（例如：3-4 月開立的發票需在 5 月 14 日前作廢）。
+
+---
+
+### 「幫我建一張預約發票，下週再開」
+
+> **你：** 幫我建一張預約發票，預計 2026-04-10 開立，金額 1000 元含稅
+
+**AI 呼叫：**
+
+```
+issue_invoice(
+  merchant_order_no  = "SCH20260404001",
+  buyer_name         = "預約客戶",
+  category           = "B2C",
+  tax_type           = "1",
+  tax_rate           = 5,
+  amt                = 952,
+  tax_amt            = 48,
+  total_amt          = 1000,
+  item_name          = "訂閱服務",
+  item_count         = "1",
+  item_unit          = "式",
+  item_price         = "1000",
+  item_amt           = "1000",
+  print_flag         = "Y",
+  status             = "3",
+  create_status_time = "2026-04-10",
+)
+```
+
+**結果：** `SUCCESS` -- 發票資料已儲存，預計於 2026-04-10 自動開立。如需提前開立，可使用 `trigger_invoice` 觸發立即開立。
+
+---
+
+### 「預約發票要提前開，幫我觸發」
+
+> **你：** 預約發票 SCH20260404001 要提前開立，幫我觸發
+
+**AI 呼叫：**
+
+```
+trigger_invoice(
+  invoice_trans_no  = "26040423034604894",
+  merchant_order_no = "SCH20260404001",
+  total_amt         = 1000,
+)
+```
+
+**結果：** `SUCCESS` -- 預約發票已觸發立即開立，回傳發票號碼及隨機碼。
 
 ## 工具一覽
 
