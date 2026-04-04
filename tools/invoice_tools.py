@@ -6,8 +6,16 @@ issue, trigger, void invoices; issue, trigger, void allowances; query.
 
 from typing import Optional
 from pydantic import Field
+from pydantic.fields import FieldInfo
 from app import mcp
 from connectors.ezpay_client import ezpay_post
+
+
+def _val(v, default=""):
+    """Resolve a parameter value, handling FieldInfo defaults from direct calls."""
+    if v is None or isinstance(v, FieldInfo):
+        return default
+    return v
 
 
 @mcp.tool()
@@ -45,44 +53,40 @@ def issue_invoice(
 ) -> dict:
     """Issue an e-invoice through ezPay platform. Supports B2B (business) and B2C (individual) invoices with multiple items, tax types, and carrier options."""
     post_data = {
-        "MerchantOrderNo": merchant_order_no,
-        "BuyerName": buyer_name,
-        "Category": category,
-        "TaxType": tax_type,
-        "TaxRate": str(tax_rate),
-        "Amt": str(amt),
-        "TaxAmt": str(tax_amt),
-        "TotalAmt": str(total_amt),
-        "ItemName": item_name,
-        "ItemCount": item_count,
-        "ItemUnit": item_unit,
-        "ItemPrice": item_price,
-        "ItemAmt": item_amt,
-        "PrintFlag": print_flag,
-        "Status": status,
+        "MerchantOrderNo": _val(merchant_order_no),
+        "BuyerName": _val(buyer_name),
+        "Category": _val(category),
+        "BuyerUBN": _val(buyer_ubn),
+        "BuyerAddress": _val(buyer_address),
+        "BuyerEmail": _val(buyer_email),
+        "CarrierType": _val(carrier_type),
+        "CarrierNum": _val(carrier_num),
+        "LoveCode": _val(love_code),
+        "TaxType": _val(tax_type),
+        "TaxRate": str(_val(tax_rate, 0)),
+        "CustomsClearance": _val(customs_clearance),
+        "Amt": str(_val(amt, 0)),
+        "AmtSales": str(amt_sales) if isinstance(amt_sales, int) else "",
+        "AmtZero": str(amt_zero) if isinstance(amt_zero, int) else "",
+        "AmtFree": str(amt_free) if isinstance(amt_free, int) else "",
+        "TaxAmt": str(_val(tax_amt, 0)),
+        "TotalAmt": str(_val(total_amt, 0)),
+        "ItemName": _val(item_name),
+        "ItemCount": _val(item_count),
+        "ItemUnit": _val(item_unit),
+        "ItemPrice": _val(item_price),
+        "ItemAmt": _val(item_amt),
+        "ItemTaxType": _val(item_tax_type),
+        "PrintFlag": _val(print_flag),
+        "Comment": _val(comment),
+        "CreateStatusTime": _val(create_status_time),
+        "Status": _val(status, "1"),
+        "TransNum": _val(trans_num),
     }
 
-    optional_fields = {
-        "BuyerUBN": buyer_ubn,
-        "BuyerEmail": buyer_email,
-        "BuyerAddress": buyer_address,
-        "CarrierType": carrier_type,
-        "CarrierNum": carrier_num,
-        "LoveCode": love_code,
-        "Comment": comment,
-        "CreateStatusTime": create_status_time,
-        "TransNum": trans_num,
-        "CustomsClearance": customs_clearance,
-        "AmtSales": str(amt_sales) if amt_sales is not None else None,
-        "AmtZero": str(amt_zero) if amt_zero is not None else None,
-        "AmtFree": str(amt_free) if amt_free is not None else None,
-        "ItemTaxType": item_tax_type,
-        "KioskPrintFlag": kiosk_print_flag,
-    }
-
-    for key, value in optional_fields.items():
-        if value is not None:
-            post_data[key] = value
+    kpf = _val(kiosk_print_flag)
+    if kpf:
+        post_data["KioskPrintFlag"] = kpf
 
     return ezpay_post("invoice_issue", post_data)
 
@@ -95,9 +99,9 @@ def trigger_invoice(
 ) -> dict:
     """Trigger a deferred or scheduled invoice for immediate issuance. Use this after issuing an invoice with status='0' (deferred) or status='3' (scheduled) to actually issue it."""
     post_data = {
-        "InvoiceTransNo": invoice_trans_no,
-        "MerchantOrderNo": merchant_order_no,
-        "TotalAmt": str(total_amt),
+        "InvoiceTransNo": _val(invoice_trans_no),
+        "MerchantOrderNo": _val(merchant_order_no),
+        "TotalAmt": str(_val(total_amt, 0)),
     }
     return ezpay_post("invoice_touch_issue", post_data)
 
@@ -109,8 +113,8 @@ def void_invoice(
 ) -> dict:
     """Void an issued invoice. Can only void invoices within the allowed period (before the 14th of the next odd month)."""
     post_data = {
-        "InvoiceNumber": invoice_number,
-        "InvalidReason": invalid_reason,
+        "InvoiceNumber": _val(invoice_number),
+        "InvalidReason": _val(invalid_reason),
     }
     return ezpay_post("invoice_invalid", post_data)
 
@@ -132,22 +136,19 @@ def issue_allowance(
 ) -> dict:
     """Issue an allowance (credit note / partial refund) against an existing invoice."""
     post_data = {
-        "InvoiceNo": invoice_no,
-        "MerchantOrderNo": merchant_order_no,
-        "ItemName": item_name,
-        "ItemCount": item_count,
-        "ItemUnit": item_unit,
-        "ItemPrice": item_price,
-        "ItemAmt": item_amt,
-        "ItemTaxAmt": item_tax_amt,
-        "TotalAmt": str(total_amt),
-        "Status": status,
+        "InvoiceNo": _val(invoice_no),
+        "MerchantOrderNo": _val(merchant_order_no),
+        "ItemName": _val(item_name),
+        "ItemCount": _val(item_count),
+        "ItemUnit": _val(item_unit),
+        "ItemPrice": _val(item_price),
+        "ItemAmt": _val(item_amt),
+        "ItemTaxAmt": _val(item_tax_amt),
+        "TaxTypeForMixed": _val(tax_type_for_mixed),
+        "TotalAmt": str(_val(total_amt, 0)),
+        "BuyerEmail": _val(buyer_email),
+        "Status": _val(status, "1"),
     }
-
-    if buyer_email is not None:
-        post_data["BuyerEmail"] = buyer_email
-    if tax_type_for_mixed is not None:
-        post_data["TaxTypeForMixed"] = tax_type_for_mixed
 
     return ezpay_post("allowance_issue", post_data)
 
@@ -161,10 +162,10 @@ def trigger_allowance(
 ) -> dict:
     """Confirm or cancel a pending allowance. Only applies to allowances issued with status='0' (pending)."""
     post_data = {
-        "AllowanceNo": allowance_no,
-        "AllowanceStatus": allowance_status,
-        "MerchantOrderNo": merchant_order_no,
-        "TotalAmt": str(total_amt),
+        "AllowanceNo": _val(allowance_no),
+        "AllowanceStatus": _val(allowance_status),
+        "MerchantOrderNo": _val(merchant_order_no),
+        "TotalAmt": str(_val(total_amt, 0)),
     }
     return ezpay_post("allowance_touch_issue", post_data)
 
@@ -176,8 +177,8 @@ def void_allowance(
 ) -> dict:
     """Void a confirmed allowance."""
     post_data = {
-        "AllowanceNo": allowance_no,
-        "InvalidReason": invalid_reason,
+        "AllowanceNo": _val(allowance_no),
+        "InvalidReason": _val(invalid_reason),
     }
     return ezpay_post("allowance_invalid", post_data)
 
@@ -193,18 +194,15 @@ def query_invoice(
 ) -> dict:
     """Query invoice details. Search by invoice number + random number, or by order number + amount."""
     post_data = {
-        "SearchType": search_type,
+        "SearchType": _val(search_type, "0"),
+        "MerchantOrderNo": _val(merchant_order_no),
+        "TotalAmt": str(total_amt) if isinstance(total_amt, int) else "",
+        "InvoiceNumber": _val(invoice_number),
+        "RandomNum": _val(random_num),
     }
 
-    if invoice_number is not None:
-        post_data["InvoiceNumber"] = invoice_number
-    if random_num is not None:
-        post_data["RandomNum"] = random_num
-    if merchant_order_no is not None:
-        post_data["MerchantOrderNo"] = merchant_order_no
-    if total_amt is not None:
-        post_data["TotalAmt"] = str(total_amt)
-    if display_flag is not None:
-        post_data["DisplayFlag"] = display_flag
+    df = _val(display_flag)
+    if df:
+        post_data["DisplayFlag"] = df
 
     return ezpay_post("invoice_search", post_data)
