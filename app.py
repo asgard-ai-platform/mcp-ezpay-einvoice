@@ -1,3 +1,3 @@
-from mcp.server.mcpserver import MCPServer
+from mcp.server.fastmcp import FastMCP
 
-mcp = MCPServer("mcp-ezpay-einvoice", version="0.1.0")
+mcp = FastMCP("mcp-ezpay-einvoice")
