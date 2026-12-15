@@ -33,16 +33,18 @@
 - **CheckCode 驗證** -- SHA-256 回應驗證機制
 - **雙環境支援** -- 支援測試環境（`cinv.ezpay.com.tw`）及正式環境（`inv.ezpay.com.tw`）
 
-## 先決條件
+## 快速開始
+
+### 先決條件
 
 - Python 3.10 以上
 - ezPay 商店帳號與 API 憑證（MerchantID、HashKey、HashIV）
   - 測試環境：至 https://cinv.ezpay.com.tw/ 註冊
   - 正式環境：至 https://inv.ezpay.com.tw/ 註冊
 
-## 安裝
+### 安裝
 
-### 方法一：從 PyPI 安裝
+#### 方法一：從 PyPI 安裝
 
 ```bash
 pip install mcp-ezpay-einvoice
@@ -54,14 +56,14 @@ pip install mcp-ezpay-einvoice
 uv pip install mcp-ezpay-einvoice
 ```
 
-### 方法二：使用 uvx 直接執行（免安裝）
+#### 方法二：使用 uvx 直接執行（免安裝）
 
 ```bash
 EZPAY_MERCHANT_ID=your_id EZPAY_HASH_KEY=your_key EZPAY_HASH_IV=your_iv \
   uvx mcp-ezpay-einvoice
 ```
 
-### 方法三：從原始碼安裝
+#### 方法三：從原始碼安裝
 
 ```bash
 git clone https://github.com/asgard-ai-platform/mcp-ezpay-einvoice.git
@@ -70,7 +72,7 @@ uv venv && source .venv/bin/activate
 uv pip install -e .
 ```
 
-## 環境變數設定
+### 環境變數設定
 
 啟動伺服器前，請設定以下環境變數：
 
@@ -87,9 +89,9 @@ uv pip install -e .
 cp .env.example .env
 ```
 
-## 使用方式
+### 使用方式
 
-### Claude Desktop
+#### Claude Desktop
 
 將以下設定加入 `claude_desktop_config.json`：
 
@@ -130,7 +132,7 @@ cp .env.example .env
 }
 ```
 
-### Claude Code
+#### Claude Code
 
 若已 clone 專案，Claude Code 會自動偵測專案根目錄的 `.mcp.json`，只需設定環境變數：
 
@@ -146,7 +148,7 @@ export EZPAY_HASH_IV=your_hash_iv
 claude mcp add ezpay-einvoice -- uvx mcp-ezpay-einvoice
 ```
 
-### Cursor / Windsurf
+#### Cursor / Windsurf
 
 將以下設定加入 MCP 設定檔（`.cursor/mcp.json` 或對應路徑）：
 
@@ -167,7 +169,7 @@ claude mcp add ezpay-einvoice -- uvx mcp-ezpay-einvoice
 }
 ```
 
-### 直接執行
+#### 直接執行
 
 ```bash
 # 使用環境變數
@@ -179,7 +181,7 @@ EZPAY_MERCHANT_ID=your_id EZPAY_HASH_KEY=your_key EZPAY_HASH_IV=your_iv \
   uvx mcp-ezpay-einvoice
 ```
 
-### 測試
+#### 測試
 
 ```bash
 # 驗證憑證與連線
@@ -397,7 +399,7 @@ trigger_invoice(
 
 **結果：** `SUCCESS` -- 預約發票已觸發立即開立，回傳發票號碼及隨機碼。
 
-## 工具一覽
+## 工具（7）
 
 | 工具 | 說明 | 主要參數 |
 |------|------|----------|
