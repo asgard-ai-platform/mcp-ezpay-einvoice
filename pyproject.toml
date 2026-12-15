@@ -1,6 +1,6 @@
 [project]
 name = "mcp-ezpay-einvoice"
-version = "0.1.0"
+version = "0.1.1"
 description = "MCP server wrapping the ezPay E-Invoice API into 7 AI Agent-callable tools for Taiwan e-invoice operations"
 readme = "README.md"
 license = "MIT"
@@ -20,7 +20,7 @@ classifiers = [
 ]
 dependencies = [
     "requests",
-    "mcp",
+    "mcp<2",
     "pycryptodome",
 ]
 
