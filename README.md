@@ -1,26 +1,24 @@
-# mcp-ezpay-einvoice
-
-**MCP Server for Taiwan's ezPay E-Invoice API**
+# MCP ezPay E-Invoice
 
 [![PyPI version](https://img.shields.io/pypi/v/mcp-ezpay-einvoice)](https://pypi.org/project/mcp-ezpay-einvoice/)
-[![Python](https://img.shields.io/pypi/pyversions/mcp-ezpay-einvoice)](https://pypi.org/project/mcp-ezpay-einvoice/)
+[![Python versions](https://img.shields.io/pypi/pyversions/mcp-ezpay-einvoice)](https://pypi.org/project/mcp-ezpay-einvoice/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![MCP](https://img.shields.io/badge/MCP-compatible-blue)](https://modelcontextprotocol.io/)
 [![GitHub stars](https://img.shields.io/github/stars/asgard-ai-platform/mcp-ezpay-einvoice)](https://github.com/asgard-ai-platform/mcp-ezpay-einvoice/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/asgard-ai-platform/mcp-ezpay-einvoice)](https://github.com/asgard-ai-platform/mcp-ezpay-einvoice/issues)
 [![GitHub last commit](https://img.shields.io/github/last-commit/asgard-ai-platform/mcp-ezpay-einvoice)](https://github.com/asgard-ai-platform/mcp-ezpay-einvoice/commits/main)
+[![MCP](https://img.shields.io/badge/MCP-compatible-blue)](https://modelcontextprotocol.io/)
 
-[Traditional Chinese (繁體中文)](README.zh-TW.md)
+[繁體中文](README.zh-TW.md)
+
+**MCP Server for Taiwan's ezPay E-Invoice API**
 
 ---
 
-## Overview
+## What This Does
 
 An MCP (Model Context Protocol) server that exposes 7 AI-callable tools for the full Taiwan e-invoice lifecycle through the [ezPay](https://www.ezpay.com.tw/) platform. Covers invoice issuance (B2B/B2C), triggering, voiding, allowances (credit notes/refunds), and querying -- all accessible to AI assistants like Claude via the standard MCP protocol.
 
 Part of the [Asgard AI Platform](https://github.com/asgard-ai-platform) open-source ecosystem.
-
-## Features
 
 - **issue_invoice** -- Issue B2B (business) or B2C (individual) e-invoices with full item detail, tax types, carriers, and donation codes
 - **trigger_invoice** -- Trigger deferred or scheduled invoices for immediate issuance
@@ -33,16 +31,18 @@ Part of the [Asgard AI Platform](https://github.com/asgard-ai-platform) open-sou
 - **CheckCode verification** -- SHA-256 based response validation
 - **Dual environment** -- Supports both test (`cinv.ezpay.com.tw`) and production (`inv.ezpay.com.tw`) environments
 
-## Prerequisites
+## Quick Start
+
+### Prerequisites
 
 - Python 3.10 or higher
 - An ezPay merchant account with API credentials (MerchantID, HashKey, HashIV)
   - Test environment: register at https://cinv.ezpay.com.tw/
   - Production environment: register at https://inv.ezpay.com.tw/
 
-## Installation
+### Install
 
-### Option 1: Install from PyPI
+#### Option 1: Install from PyPI
 
 ```bash
 pip install mcp-ezpay-einvoice
@@ -54,14 +54,14 @@ Or with [uv](https://github.com/astral-sh/uv):
 uv pip install mcp-ezpay-einvoice
 ```
 
-### Option 2: Run directly with uvx (no install needed)
+#### Option 2: Run directly with uvx (no install needed)
 
 ```bash
 EZPAY_MERCHANT_ID=your_id EZPAY_HASH_KEY=your_key EZPAY_HASH_IV=your_iv \
   uvx mcp-ezpay-einvoice
 ```
 
-### Option 3: Install from source
+#### Option 3: Install from source
 
 ```bash
 git clone https://github.com/asgard-ai-platform/mcp-ezpay-einvoice.git
@@ -70,7 +70,7 @@ uv venv && source .venv/bin/activate
 uv pip install -e .
 ```
 
-## Configuration
+### Configuration
 
 Set the following environment variables before running the server:
 
@@ -87,9 +87,23 @@ You can also copy the `.env.example` file to `.env` and fill in your values:
 cp .env.example .env
 ```
 
-## Usage
+### Use with Claude Code
 
-### Claude Desktop
+If you cloned the repo, the `.mcp.json` in the project root is auto-discovered by Claude Code. Just set the environment variables:
+
+```bash
+export EZPAY_MERCHANT_ID=your_merchant_id
+export EZPAY_HASH_KEY=your_hash_key
+export EZPAY_HASH_IV=your_hash_iv
+```
+
+Or add the server via CLI:
+
+```bash
+claude mcp add ezpay-einvoice -- uvx mcp-ezpay-einvoice
+```
+
+### Use with Claude Desktop
 
 Add the following to your `claude_desktop_config.json`:
 
@@ -128,22 +142,6 @@ Add the following to your `claude_desktop_config.json`:
     }
   }
 }
-```
-
-### Claude Code
-
-If you cloned the repo, the `.mcp.json` in the project root is auto-discovered by Claude Code. Just set the environment variables:
-
-```bash
-export EZPAY_MERCHANT_ID=your_merchant_id
-export EZPAY_HASH_KEY=your_hash_key
-export EZPAY_HASH_IV=your_hash_iv
-```
-
-Or add the server via CLI:
-
-```bash
-claude mcp add ezpay-einvoice -- uvx mcp-ezpay-einvoice
 ```
 
 ### Cursor / Windsurf
@@ -188,6 +186,18 @@ python scripts/auth/test_connection.py
 # Run all 7 tool E2E tests
 python tests/test_all_tools.py
 ```
+
+## Tools (7)
+
+| Tool | Description | Key Parameters |
+|------|-------------|----------------|
+| `issue_invoice` | Issue B2B/B2C e-invoice | `category`, `buyer_name`, `tax_type`, `amt`, `total_amt`, `item_name`, `item_count`, `item_price`, `print_flag` |
+| `trigger_invoice` | Trigger deferred/scheduled invoice | `invoice_trans_no`, `merchant_order_no`, `total_amt` |
+| `void_invoice` | Void an issued invoice | `invoice_number`, `invalid_reason` |
+| `issue_allowance` | Issue allowance (credit note) | `invoice_no`, `item_name`, `item_count`, `item_price`, `total_amt` |
+| `trigger_allowance` | Confirm or cancel pending allowance | `allowance_no`, `allowance_status` (`C`=confirm, `D`=cancel) |
+| `void_allowance` | Void confirmed allowance | `allowance_no`, `invalid_reason` |
+| `query_invoice` | Query invoice details | `search_type` (`0`=by invoice number, `1`=by order number) |
 
 ## Usage Examples
 
@@ -396,18 +406,6 @@ trigger_invoice(
 ```
 
 **Result:** `SUCCESS` -- Scheduled invoice triggered and issued immediately. Invoice number and random code are returned.
-
-## Tools Reference
-
-| Tool | Description | Key Parameters |
-|------|-------------|----------------|
-| `issue_invoice` | Issue B2B/B2C e-invoice | `category`, `buyer_name`, `tax_type`, `amt`, `total_amt`, `item_name`, `item_count`, `item_price`, `print_flag` |
-| `trigger_invoice` | Trigger deferred/scheduled invoice | `invoice_trans_no`, `merchant_order_no`, `total_amt` |
-| `void_invoice` | Void an issued invoice | `invoice_number`, `invalid_reason` |
-| `issue_allowance` | Issue allowance (credit note) | `invoice_no`, `item_name`, `item_count`, `item_price`, `total_amt` |
-| `trigger_allowance` | Confirm or cancel pending allowance | `allowance_no`, `allowance_status` (`C`=confirm, `D`=cancel) |
-| `void_allowance` | Void confirmed allowance | `allowance_no`, `invalid_reason` |
-| `query_invoice` | Query invoice details | `search_type` (`0`=by invoice number, `1`=by order number) |
 
 ## Error Codes Reference
 
